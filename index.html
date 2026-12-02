@@ -448,7 +448,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
         <button class="pxb" type="button" id="mine" aria-pressed="false">Liked by me</button>
         <button class="pxb primary" type="button" id="add-top">Add a design</button>
         <button class="pxb ghost" type="button" id="open-admin">Admin</button>
-        <button class="pxb" type="button" id="auth">Sign in with Google</button>
+        <button class="pxb" type="button" id="auth">Sign in</button>
       </div>
     </section>
 
@@ -463,6 +463,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 <div class="overlay" id="detail" hidden></div>
 <div class="overlay" id="formov" hidden></div>
 <div class="overlay" id="adminov" hidden></div>
+<div class="overlay" id="authov" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.53.0/dist/umd/supabase.js"></script>
@@ -479,7 +480,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   ];
 
   var state = {
-    designs: [], counts: new Map(), mine: new Set(), voters: 0, names: {}, email: '',
+    designs: [], counts: new Map(), mine: new Set(), voters: 0, names: {}, email: '', myName: '', authOpen: false,
     meId: null, canWrite: null, canEdit: false,
     sort: 'liked', mineOnly: false,
     openId: null, confirmDel: false, detailFresh: false, opener: null,
@@ -553,7 +554,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   }
 
   function syncInert() {
-    $('#app').inert = !$('#detail').hidden || !$('#formov').hidden || !$('#adminov').hidden;
+    $('#app').inert = !$('#detail').hidden || !$('#formov').hidden || !$('#adminov').hidden || !$('#authov').hidden;
   }
 
   /* ---------- art ---------- */
@@ -632,7 +633,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     mine.setAttribute('aria-pressed', String(state.mineOnly));
     if (!state.meId) mine.setAttribute('aria-disabled', 'true'); else mine.removeAttribute('aria-disabled');
     var au = $('#auth');
-    au.textContent = state.meId ? 'Sign out' : 'Sign in with Google';
+    au.textContent = state.meId ? 'Sign out' : 'Sign in';
+    au.title = state.myName ? 'Signed in as ' + state.myName : '';
     var add = $('#add-top');
     if (db && state.meId && state.canWrite !== false) add.removeAttribute('aria-disabled'); else add.setAttribute('aria-disabled', 'true');
   }
@@ -642,8 +644,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     if (state.dbOk === false) msg = 'This site is not connected to its database yet. Paste your Supabase project URL and key into index.html.';
     else if (state.err) msg = 'Could not load the shelves (' + state.err + '). Reload the page to try again.';
     else if (state.slow) msg = 'Still trying to reach the shelves. What you see may be out of date.';
-    else if (db && state.canWrite === false) msg = 'You are signed in as ' + state.email + ', which is not an @berkeley.edu account. Sign out and use your Berkeley Google account to add designs and vote.';
-    else if (db && state.loaded && !state.meId) msg = 'You are just browsing. Sign in with your @berkeley.edu Google account to add designs and vote.';
+    else if (db && state.loaded && !state.meId) msg = 'You are just browsing. Sign in or make a free account to add designs and vote.';
     n.textContent = msg;
     n.hidden = !msg;
   }
@@ -735,8 +736,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   var busyLike = new Set();
   async function toggleLike(id) {
     if (!db) { toast('Still connecting to the shelves.'); return; }
-    if (!state.meId) { toast('Sign in with your Berkeley Google account to vote.'); return; }
-    if (state.canWrite === false) { toast('Use an @berkeley.edu account to vote.'); return; }
+    if (!state.meId) { openAuth('up'); return; }
     if (busyLike.has(id)) return;
     busyLike.add(id);
     var was = state.mine.has(id);
@@ -754,8 +754,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   /* ---------- add form ---------- */
   function openForm(kind) {
     if (!db) { toast('Still connecting to the shelves.'); return; }
-    if (!state.meId) { toast('Sign in with your Berkeley Google account to add designs.'); return; }
-    if (state.canWrite === false) { toast('Use an @berkeley.edu account to add designs.'); return; }
+    if (!state.meId) { openAuth('up'); return; }
     state.formOpen = true;
     state.formKind = kind || 'sticker';
     state.opener = document.activeElement;
@@ -774,7 +773,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     var m = String((e && e.message) || '').toLowerCase();
     if (m.indexOf('size') > -1 || m.indexOf('large') > -1 || (e && e.statusCode === '413')) return 'That image is too big. Try a smaller one.';
     if (m.indexOf('mime') > -1 || m.indexOf('type') > -1) return 'Use a PNG, JPG, WebP or GIF image.';
-    if (m.indexOf('row-level') > -1 || m.indexOf('policy') > -1) return 'Only @berkeley.edu accounts can upload.';
+    if (m.indexOf('row-level') > -1 || m.indexOf('policy') > -1) return 'Sign in to upload images.';
     return 'The image did not upload. Try again.';
   }
 
@@ -869,7 +868,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
         toast('On the shelf.');
         loadAll();
       } catch (e) {
-        fail(e && e.code === '42501' ? 'Only @berkeley.edu accounts can add designs.' : 'Could not save. Try again.');
+        fail(e && e.code === '42501' ? 'Sign in to add designs.' : 'Could not save. Try again.');
       }
     });
 
@@ -1051,7 +1050,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 
   /* ---------- data ---------- */
   var BUCKET = 'designs';
-  var DOMAIN = /@berkeley\.edu$/i;
 
   function mapRow(r) {
     var url = null;
@@ -1096,7 +1094,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     var u = session && session.user;
     state.meId = u ? u.id : null;
     state.email = (u && u.email) || '';
-    state.canWrite = u ? DOMAIN.test(state.email) : null;
+    state.myName = (u && u.user_metadata && u.user_metadata.full_name) || '';
+    state.canWrite = u ? true : null;
     state.canEdit = false;
     if (u) {
       try { var r = await db.rpc('is_admin'); state.canEdit = r.data === true; } catch (e) { /* not an admin */ }
@@ -1104,15 +1103,90 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     await loadAll();
   }
 
-  function signIn() {
-    if (!db) { toast('The site is not connected to its database yet.'); return; }
-    db.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: location.origin + location.pathname, queryParams: { hd: 'berkeley.edu' } }
-    });
-  }
   function signOut() {
     db.auth.signOut().then(function () { toast('Signed out.'); });
+  }
+
+  /* ---------- account window ---------- */
+  function openAuth(mode) {
+    if (!db) { toast('The site is not connected to its database yet.'); return; }
+    state.authOpen = true;
+    state.opener = document.activeElement;
+    renderAuth(mode || 'in');
+  }
+  function closeAuth() {
+    state.authOpen = false;
+    var root = $('#authov');
+    root.hidden = true;
+    root.replaceChildren();
+    syncInert();
+    restoreFocus();
+  }
+  function authMsg(e) {
+    var m = String((e && e.message) || '').toLowerCase();
+    if (m.indexOf('already') > -1 && m.indexOf('regist') > -1) return 'That email already has an account. Try signing in instead.';
+    if (m.indexOf('invalid login') > -1) return 'Wrong email or password.';
+    if (m.indexOf('password') > -1) return 'Use a password with at least 8 characters.';
+    if (m.indexOf('rate') > -1 || m.indexOf('too many') > -1) return 'Too many tries. Wait a minute and try again.';
+    if (m.indexOf('signups not allowed') > -1 || m.indexOf('disabled') > -1) return 'New accounts are switched off in the site settings.';
+    if (m.indexOf('email') > -1) return 'That email does not look right.';
+    return 'That did not work. Try again.';
+  }
+  function renderAuth(mode) {
+    var root = $('#authov');
+    var up = mode === 'up';
+    var name = up ? h('input', { id: 'u-name', type: 'text', maxlength: '30', autocomplete: 'name', placeholder: 'First name and last initial' }) : null;
+    var email = h('input', { id: 'u-email', type: 'email', autocomplete: 'email', autocapitalize: 'none', spellcheck: 'false' });
+    var pass = h('input', { id: 'u-pass', type: 'password', autocomplete: up ? 'new-password' : 'current-password' });
+    var err = h('p', { class: 'ferr', role: 'alert' });
+    var label = up ? 'Create account' : 'Sign in';
+    var go = h('button', { class: 'pxb primary', type: 'submit' }, label);
+    var cancel = h('button', { class: 'pxb', type: 'button', onclick: closeAuth }, 'Cancel');
+    var swap = h('button', { class: 'pxb ghost small', type: 'button', onclick: function () { renderAuth(up ? 'in' : 'up'); } }, up ? 'I already have an account' : 'Make a new account');
+    var form = h('form', { novalidate: true },
+      up ? h('div', { class: 'field' }, h('label', { for: 'u-name' }, 'Your name'), name,
+        h('p', { class: 'hint', text: 'Shown on the designs you add.' })) : null,
+      h('div', { class: 'field' }, h('label', { for: 'u-email' }, 'Email'), email),
+      h('div', { class: 'field' }, h('label', { for: 'u-pass' }, 'Password'), pass,
+        up ? h('p', { class: 'hint', text: 'At least 8 characters. Pick one you do not use anywhere else.' }) : null),
+      err,
+      h('div', { class: 'f-acts' }, swap, cancel, go));
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      err.textContent = '';
+      var n = name ? name.value.trim() : '';
+      var em = email.value.trim(), pw = pass.value;
+      if (up && !n) { err.textContent = 'Type your name. It shows on the designs you add.'; name.focus(); return; }
+      if (!em) { err.textContent = 'Type your email.'; email.focus(); return; }
+      if (pw.length < 8) { err.textContent = 'Use a password with at least 8 characters.'; pass.focus(); return; }
+      go.disabled = true; go.textContent = 'One sec\u2026';
+      try {
+        var r = up
+          ? await db.auth.signUp({ email: em, password: pw, options: { data: { full_name: n } } })
+          : await db.auth.signInWithPassword({ email: em, password: pw });
+        if (r.error) throw r.error;
+        if (!r.data.session) {
+          err.textContent = 'Account made, but the site still wants an email confirmation. Ask the site owner to switch that off in Supabase.';
+          go.disabled = false; go.textContent = label;
+          return;
+        }
+        await applySession(r.data.session);
+        closeAuth();
+        toast(up ? 'Welcome to the garage, ' + n + '.' : 'Signed in.');
+      } catch (e) {
+        err.textContent = authMsg(e);
+        go.disabled = false; go.textContent = label;
+      }
+    });
+    var panel = h('div', { class: 'panel narrow', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'u-h' },
+      h('div', { class: 'p-top' },
+        h('span', { class: 'kicker', id: 'u-h', text: up ? 'New account' : 'Sign in' }),
+        h('button', { class: 'pxb small', type: 'button', onclick: closeAuth }, 'Close')),
+      form);
+    root.replaceChildren(panel);
+    root.hidden = false;
+    syncInert();
+    (name || email).focus();
   }
 
   /* ---------- background art ---------- */
@@ -1216,7 +1290,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   $('#sort-liked').addEventListener('click', function () { state.sort = 'liked'; render(); });
   $('#sort-new').addEventListener('click', function () { state.sort = 'new'; render(); });
   $('#mine').addEventListener('click', function () {
-    if (!state.meId) { toast('Sign in to keep track of what you liked.'); return; }
+    if (!state.meId) { openAuth('in'); return; }
     state.mineOnly = !state.mineOnly; render();
   });
   $('#add-top').addEventListener('click', function () { openForm('sticker'); });
@@ -1224,9 +1298,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   $('#detail').addEventListener('click', function (e) { if (e.target === $('#detail')) closeDetail(); });
   $('#formov').addEventListener('click', function (e) { if (e.target === $('#formov')) closeForm(); });
   $('#adminov').addEventListener('click', function (e) { if (e.target === $('#adminov')) closeAdmin(); });
+  $('#authov').addEventListener('click', function (e) { if (e.target === $('#authov')) closeAuth(); });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (!$('#adminov').hidden) closeAdmin();
+    if (!$('#authov').hidden) closeAuth();
+    else if (!$('#adminov').hidden) closeAdmin();
     else if (!$('#formov').hidden) closeForm();
     else if (!$('#detail').hidden) closeDetail();
   });
@@ -1235,9 +1311,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   // Paste your two values from Supabase (Project Settings > API). The key is meant to be public;
   // the security rules in setup.sql are what protect the data.
   var SUPABASE_URL = 'https://jvqgpsuremvpriicvlzi.supabase.co';
-  var SUPABASE_KEY = 'sb_publishable_Fo4oT9rWUxXmlMKdIzz9eQ_qyPyVeCd';
+  var SUPABASE_KEY = 'PASTE_YOUR_PUBLIC_KEY_HERE';
 
-  $('#auth').addEventListener('click', function () { if (state.meId) signOut(); else signIn(); });
+  $('#auth').addEventListener('click', function () { if (state.meId) signOut(); else openAuth('in'); });
 
   function boot() {
     render();
