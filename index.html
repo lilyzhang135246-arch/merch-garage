@@ -203,6 +203,7 @@ h1 {
 }
 
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -245,6 +246,23 @@ h1 {
   color: var(--gold-ink);
   background: var(--gold);
 }
+.flip { position: absolute; top: 18px; right: 18px; z-index: 2; }
+.side {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 1;
+  padding: 3px 6px;
+  font-family: var(--font-display);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--tile);
+}
+.art img.turn, .d-art img.turn { animation: turn 0.28s steps(4); }
+@keyframes turn { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.05); } 100% { transform: scaleX(1); } }
+.d-left { display: grid; gap: 14px; min-width: 0; align-content: start; }
 .info { display: grid; gap: 2px; padding: 10px 10px 12px; }
 .t { overflow: hidden; font-size: 16px; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
 .by {
@@ -466,6 +484,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 <div class="overlay" id="authov" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.53.0/dist/umd/supabase.js"></script>
 <script>
 (function () {
@@ -476,11 +495,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     { id: 'sticker', name: 'Stickers', add: 'Add a sticker' },
     { id: 'magnet', name: 'Magnets', add: 'Add a magnet' },
     { id: 'card', name: 'Business cards', add: 'Add a card' },
+    { id: 'apparel', name: 'Apparel', add: 'Add apparel' },
     { id: 'other', name: 'Everything else', add: 'Add merch' }
   ];
 
   var state = {
-    designs: [], counts: new Map(), mine: new Set(), voters: 0, names: {}, email: '', myName: '', authOpen: false,
+    designs: [], counts: new Map(), mine: new Set(), voters: 0, names: {}, email: '', myName: '', authOpen: false, flipped: new Set(), flipAnim: null,
     meId: null, canWrite: null, canEdit: false,
     sort: 'liked', mineOnly: false,
     openId: null, confirmDel: false, detailFresh: false, opener: null,
@@ -561,11 +581,25 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   function placeholder(d) {
     return h('span', { class: 'ph' }, h('span', { class: 'ph-box' }), h('span', { class: 'ph-t', text: d.link ? 'Link only' : 'No art yet' }));
   }
-  function artEl(d, alt) {
-    if (!isImg(d.image)) return placeholder(d);
-    var i = h('img', { src: d.image, alt: alt || '', decoding: 'async' });
+  var hasBack = function (d) { return isImg(d.imageBack); };
+  function sideOf(d) { return hasBack(d) && state.flipped.has(d.id) ? 'back' : 'front'; }
+  function artEl(d, alt, side) {
+    var src = side === 'back' ? d.imageBack : d.image;
+    if (!isImg(src)) return placeholder(d);
+    var i = h('img', { src: src, alt: alt || '', decoding: 'async' });
+    if (state.flipAnim === d.id) i.className = 'turn';
     i.addEventListener('error', function () { i.replaceWith(placeholder(d)); });
     return i;
+  }
+  function flipDesign(id, refocus) {
+    if (state.flipped.has(id)) state.flipped.delete(id); else state.flipped.add(id);
+    state.flipAnim = id;
+    render();
+    state.flipAnim = null;
+    if (refocus) {
+      var b = document.querySelector('[data-flip="' + id + '"]');
+      if (b) b.focus();
+    }
   }
 
   /* ---------- rendering ---------- */
@@ -580,12 +614,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   }
 
   function tile(d, max) {
-    var likes = likesOf(d.id);
+    var likes = likesOf(d.id), side = sideOf(d);
     var art = h('button', {
       class: 'art', type: 'button', 'aria-label': 'Open ' + d.title,
       onclick: function (e) { openDetail(d.id, e.currentTarget); }
-    }, artEl(d, ''), likes > 0 && likes === max ? h('span', { class: 'badge', text: 'Top pick' }) : null);
-    return h('li', { class: 'item' }, art,
+    }, artEl(d, '', side),
+      likes > 0 && likes === max ? h('span', { class: 'badge', text: 'Top pick' }) : null,
+      hasBack(d) ? h('span', { class: 'side', text: side }) : null);
+    var flip = hasBack(d) ? h('button', {
+      class: 'pxb small flip', type: 'button', 'data-flip': d.id,
+      'aria-label': 'Flip ' + d.title + ' to see the ' + (side === 'front' ? 'back' : 'front'),
+      onclick: function (e) { e.stopPropagation(); flipDesign(d.id, true); }
+    }, 'Flip') : null;
+    return h('li', { class: 'item' }, art, flip,
       h('div', { class: 'info' },
         h('div', { class: 't', text: d.title }),
         h('div', { class: 'by', text: 'by ' + authorName(d) }),
@@ -641,7 +682,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 
   function renderNote() {
     var n = $('#note'), msg = '';
-    if (state.dbOk === false) msg = 'This site is not connected to its database yet. Paste your Supabase project URL and key into index.html.';
+    if (state.dbOk === false) msg = 'This site is not connected to its database yet. Check the project URL and key in config.js.';
     else if (state.err) msg = 'Could not load the shelves (' + state.err + '). Reload the page to try again.';
     else if (state.slow) msg = 'Still trying to reach the shelves. What you see may be out of date.';
     else if (db && state.loaded && !state.meId) msg = 'You are just browsing. Sign in or make a free account to add designs and vote.';
@@ -694,12 +735,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     }
 
     var when = d.createdAt ? new Date(d.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    var side = sideOf(d);
+    function pickSide(want) { if (sideOf(d) !== want) flipDesign(d.id, false); }
+    var toggles = hasBack(d) ? h('div', { class: 'd-acts' },
+      h('button', { class: 'pxb small', type: 'button', 'data-k': 'front', 'aria-pressed': String(side === 'front'), onclick: function () { pickSide('front'); } }, 'Front'),
+      h('button', { class: 'pxb small', type: 'button', 'data-k': 'back', 'aria-pressed': String(side === 'back'), onclick: function () { pickSide('back'); } }, 'Back')) : null;
     var panel = h('div', { class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'd-title' },
       h('div', { class: 'p-top' },
         h('span', { class: 'kicker', text: sh.name }),
         h('button', { class: 'pxb small', type: 'button', 'data-k': 'close', onclick: closeDetail }, 'Close')),
       h('div', { class: 'd-grid' },
-        h('div', { class: 'd-art' }, artEl(d, d.title)),
+        h('div', { class: 'd-left' }, h('div', { class: 'd-art' }, artEl(d, d.title + ' (' + side + ')', side)), toggles),
         h('div', { class: 'd-info' },
           h('h2', { class: 'd-title', id: 'd-title', text: d.title }),
           d.note ? h('p', { class: 'd-note', text: d.note }) : null,
@@ -722,7 +768,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
       var r = await db.from('designs').delete().eq('id', d.id).select('id');
       if (r.error) throw r.error;
       if (!r.data || !r.data.length) { toast('You can only remove your own designs.'); return; }
-      if (d.path) db.storage.from(BUCKET).remove([d.path]).then(function () {}, function () {});
+      var gone = [d.path, d.pathBack].filter(Boolean);
+      if (gone.length) db.storage.from(BUCKET).remove(gone).then(function () {}, function () {});
       state.openId = null;
       renderDetail();
       toast('Removed from the shelf.');
@@ -799,21 +846,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     var title = h('input', { id: 'f-title', type: 'text', maxlength: '40', required: true, autocomplete: 'off', placeholder: 'Lap-time sticker v2' });
     var kind = h('select', { id: 'f-kind' }, SHELVES.map(function (s) { return h('option', { value: s.id, selected: s.id === state.formKind }, s.name); }));
     var kindHint = h('p', { class: 'hint', id: 'f-kind-hint' });
-    function syncHint() { kindHint.textContent = kind.value === 'card' ? 'Business cards are usually 3.5 × 2 in.' : ''; kindHint.hidden = !kindHint.textContent; }
+    function syncHint() { kindHint.textContent = kind.value === 'card' ? 'Business cards are usually 3.5 × 2 in.' : kind.value === 'apparel' ? 'Flat front and back mockups on a plain background work best.' : ''; kindHint.hidden = !kindHint.textContent; }
     kind.addEventListener('change', syncHint);
     syncHint();
 
-    var file = h('input', { id: 'f-file', type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', disabled: !assets });
-    var prev = h('div', { class: 'prev', hidden: true });
-    var url = null;
-    file.addEventListener('change', function () {
-      if (url) { URL.revokeObjectURL(url); url = null; }
-      var f = file.files && file.files[0];
-      if (!f) { prev.hidden = true; prev.replaceChildren(); return; }
-      url = URL.createObjectURL(f);
-      prev.replaceChildren(h('img', { src: url, alt: 'Preview of the chosen image' }));
-      prev.hidden = false;
-    });
+    function pick(id) {
+      var input = h('input', { id: id, type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', disabled: !assets });
+      var box = h('div', { class: 'prev', hidden: true });
+      var u = null;
+      input.addEventListener('change', function () {
+        if (u) { URL.revokeObjectURL(u); u = null; }
+        var f = input.files && input.files[0];
+        if (!f) { box.hidden = true; box.replaceChildren(); return; }
+        u = URL.createObjectURL(f);
+        box.replaceChildren(h('img', { src: u, alt: 'Preview of the chosen image' }));
+        box.hidden = false;
+      });
+      return { input: input, box: box, free: function () { if (u) { URL.revokeObjectURL(u); u = null; } } };
+    }
+    var front = pick('f-file'), back = pick('f-back');
+    var file = front.input, fileB = back.input;
     var link = h('input', { id: 'f-link', type: 'url', autocomplete: 'off', placeholder: 'https://' });
     var note = h('textarea', { id: 'f-note', maxlength: '140', rows: '3', placeholder: 'What is it, and what should people look at?' });
     var cancel = h('button', { class: 'pxb', type: 'button', onclick: closeForm }, 'Cancel');
@@ -822,8 +874,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
     var form = h('form', { novalidate: true },
       h('div', { class: 'field' }, h('label', { for: 'f-title' }, 'Name'), title),
       h('div', { class: 'field' }, h('label', { for: 'f-kind' }, 'Shelf'), kind, kindHint),
-      h('div', { class: 'field' }, h('label', { for: 'f-file' }, 'Image'), file, prev,
+      h('div', { class: 'field' }, h('label', { for: 'f-file' }, 'Front image'), file, front.box,
         h('p', { class: 'hint', text: assets ? 'PNG, JPG, WebP or GIF. Big files get shrunk for the shelf.' : 'Image upload is not available for your view. Paste a link below instead.' })),
+      h('div', { class: 'field' }, h('label', { for: 'f-back' }, 'Back image (optional)'), fileB, back.box,
+        h('p', { class: 'hint', text: 'For two-sided designs. People can flip between front and back.' })),
       h('div', { class: 'field' }, h('label', { for: 'f-link' }, 'Link (optional)'), link,
         h('p', { class: 'hint', text: 'A Figma, Drive or Canva link, starting with https://.' })),
       h('div', { class: 'field' }, h('label', { for: 'f-note' }, 'Note (optional)'), note),
@@ -832,7 +886,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 
     function setBusy(b) {
       [title, kind, link, note, cancel, go].forEach(function (el) { el.disabled = b; });
-      if (assets) file.disabled = b;
+      if (assets) { file.disabled = b; fileB.disabled = b; }
       go.textContent = b ? 'Saving…' : 'Put it on the shelf';
     }
     function fail(msg, el) { err.textContent = msg; setBusy(false); if (el) el.focus(); }
@@ -843,32 +897,47 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
       var t = title.value.trim();
       var l = link.value.trim();
       var f = file.files && file.files[0];
+      var fb = fileB.files && fileB.files[0];
       if (!t) return fail('Give it a name.', title);
       if (l && !isHttps(l)) return fail('Links need to start with https://', link);
+      if (fb && !f) return fail('Add the front image too.', file);
       if (!f && !l) return fail('Add an image or a link so people can see the draft.', file.disabled ? link : file);
       setBusy(true);
-      var imagePath = null;
+      var imagePath = null, backPath = null;
+      async function uploadOne(src, tag) {
+        var blob = await shrink(src);
+        var ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'gif';
+        var path = state.meId + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + tag + '.' + ext;
+        var up = await db.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || 'image/png', upsert: false });
+        if (up.error) throw up.error;
+        return path;
+      }
       if (f) {
         if (!assets) return fail('Image upload is not available for your view. Share a link instead.', link);
         try {
-          var blob = await shrink(f);
-          var ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'gif';
-          imagePath = state.meId + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + ext;
-          var up = await db.storage.from(BUCKET).upload(imagePath, blob, { contentType: blob.type || 'image/png', upsert: false });
-          if (up.error) throw up.error;
-        } catch (e) { return fail(uploadMsg(e)); }
+          imagePath = await uploadOne(f, '-f');
+          if (fb) backPath = await uploadOne(fb, '-b');
+        } catch (e) {
+          if (imagePath) db.storage.from(BUCKET).remove([imagePath]).then(function () {}, function () {});
+          return fail(uploadMsg(e));
+        }
       }
       try {
         var ins = await db.from('designs').insert({
-          title: t, kind: kind.value, note: note.value.trim(), link: l || null, image_path: imagePath
+          title: t, kind: kind.value, note: note.value.trim(), link: l || null, image_path: imagePath, image_back_path: backPath
         });
         if (ins.error) throw ins.error;
-        if (url) URL.revokeObjectURL(url);
+        front.free(); back.free();
         closeForm();
         toast('On the shelf.');
         loadAll();
       } catch (e) {
-        fail(e && e.code === '42501' ? 'Sign in to add designs.' : 'Could not save. Try again.');
+        var orphans = [imagePath, backPath].filter(Boolean);
+        if (orphans.length) db.storage.from(BUCKET).remove(orphans).then(function () {}, function () {});
+        var code = e && e.code;
+        fail(code === '42501' ? 'Sign in to add designs.'
+          : (code === '23514' || code === 'PGRST204') ? 'The database is missing the Apparel and two-sided update. Run add-apparel.sql in Supabase.'
+          : 'Could not save. Try again.');
       }
     });
 
@@ -1052,11 +1121,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   var BUCKET = 'designs';
 
   function mapRow(r) {
-    var url = null;
+    var url = null, urlB = null;
     if (r.image_path) url = db.storage.from(BUCKET).getPublicUrl(r.image_path).data.publicUrl;
+    if (r.image_back_path) urlB = db.storage.from(BUCKET).getPublicUrl(r.image_back_path).data.publicUrl;
     return {
       id: r.id, title: r.title, kind: r.kind, note: r.note, link: r.link,
-      image: url, path: r.image_path, authorId: r.author_id, authorName: r.author_name,
+      image: url, path: r.image_path, imageBack: urlB, pathBack: r.image_back_path, authorId: r.author_id, authorName: r.author_name,
       createdAt: Date.parse(r.created_at) || 0
     };
   }
@@ -1308,17 +1378,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
   });
 
   /* ---------- boot ---------- */
-  // Paste your two values from Supabase (Project Settings > API). The key is meant to be public;
-  // the security rules in setup.sql are what protect the data.
-  var SUPABASE_URL = 'https://jvqgpsuremvpriicvlzi.supabase.co';
-  var SUPABASE_KEY = 'sb_publishable_Fo4oT9rWUxXmlMKdIzz9eQ_qyPyVeCd';
+  // The database address and public key live in config.js, so updating this file never erases them.
+  var CFG = window.MERCH_CONFIG || {};
+  var SUPABASE_URL = CFG.url || '';
+  var SUPABASE_KEY = CFG.key || '';
 
   $('#auth').addEventListener('click', function () { if (state.meId) signOut(); else openAuth('in'); });
 
   function boot() {
     render();
     paintSoon();
-    if (/PASTE_/.test(SUPABASE_URL + SUPABASE_KEY) || !window.supabase) { state.dbOk = false; render(); return; }
+    if (!SUPABASE_URL || !SUPABASE_KEY || /PASTE_/.test(SUPABASE_URL + SUPABASE_KEY) || !window.supabase) { state.dbOk = false; render(); return; }
     db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     state.dbOk = true;
     db.auth.onAuthStateChange(function (_event, session) {
