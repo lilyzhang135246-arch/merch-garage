@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merch Garage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Silkscreen:wght@400;700&display=swap">
+<style>
+[hidden] { display: none !important; }
+body { margin: 0; }
+/* Layout: a pixel-art garage wall (canvas) sits behind the page. Each merch type is a plank shelf. Every design stands on a plank with a name plate and a thumbs-up button. Single dark look by choice: a garage at night under two work lamps. */
+:root {
+  --wall: #1a2236;
+  --mortar: #121827;
+  --floor: #262d3d;
+  --steel: #5a647d;
+  --tire: #0d111b;
+  --red: #b8402f;
+  --plank-hi: #d3a46a;
+  --plank: #a8743f;
+  --plank-grain: #935f33;
+  --plank-lo: #5c3a1d;
+  --tile: #252f48;
+  --tile-2: #323f60;
+  --tile-3: #3d4d75;
+  --edge: #0a0e17;
+  --mat: #0f1626;
+  --ink: #e9edf7;
+  --ink-dim: #a7b0c6;
+  --gold: #fdb515;
+  --gold-hi: #ffc83d;
+  --gold-ink: #241800;
+  --danger: #ff8d7a;
+  --font-display: "Silkscreen", "Courier New", monospace;
+  --font-body: "Pixelify Sans", ui-monospace, "Courier New", monospace;
+  --R: 248px;
+  --P: 24px;
+  color-scheme: dark;
+}
+body {
+  background: var(--wall);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+}
+*, *::before, *::after { box-sizing: border-box; }
+
+#stage { position: relative; overflow: hidden; min-height: 100vh; }
+#bg { position: absolute; top: 0; left: 0; image-rendering: pixelated; z-index: 0; }
+#app {
+  position: relative;
+  z-index: 1;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 120px;
+}
+
+/* sign */
+.top { display: flex; justify-content: center; padding-top: 60px; }
+.sign {
+  position: relative;
+  max-width: 100%;
+  padding: 18px 30px 16px;
+  text-align: center;
+  background: var(--mat);
+  box-shadow: 0 0 0 4px var(--plank), 0 0 0 8px var(--edge);
+}
+.sign::before, .sign::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 8px);
+  width: 6px;
+  height: 64px;
+  background: repeating-linear-gradient(to bottom, var(--steel) 0 6px, transparent 6px 10px);
+}
+.sign::before { left: 18%; }
+.sign::after { right: 18%; }
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(24px, 7.2vw, 44px);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  color: var(--gold);
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--plank-lo);
+}
+.sub {
+  margin: 10px 0 0;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.tagline { margin: 28px 6px 0; text-align: center; color: var(--ink-dim); font-size: 15px; }
+
+/* toolbar */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 16px;
+  margin-top: 22px;
+  padding: 0 6px;
+}
+#stats {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--mat);
+  padding: 8px 12px;
+  box-shadow: 0 0 0 3px var(--edge);
+}
+.ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.seg { display: flex; gap: 10px; }
+
+.pxb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--tile-2);
+  border: 0;
+  cursor: pointer;
+  box-shadow:
+    -4px 0 0 var(--edge), 4px 0 0 var(--edge), 0 -4px 0 var(--edge), 0 4px 0 var(--edge),
+    inset 0 -4px 0 rgba(0, 0, 0, 0.28), inset 0 4px 0 rgba(255, 255, 255, 0.09);
+}
+.pxb:hover { background: var(--tile-3); }
+.pxb:active { transform: translateY(2px); }
+.pxb:focus-visible, .art:focus-visible, .slot-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px; }
+.pxb[aria-pressed="true"], .pxb.primary { background: var(--gold); color: var(--gold-ink); }
+.pxb[aria-pressed="true"]:hover, .pxb.primary:hover { background: var(--gold-hi); }
+.pxb[aria-disabled="true"], .pxb:disabled { opacity: 0.55; cursor: not-allowed; }
+.pxb.danger { background: var(--danger); color: var(--gold-ink); }
+.pxb.ghost { background: transparent; color: var(--ink-dim); }
+.pxb.small { min-height: 36px; padding: 6px 10px; font-size: 11px; }
+
+.note {
+  margin: 18px 6px 0;
+  padding: 10px 14px;
+  background: var(--mat);
+  color: var(--ink);
+  font-size: 15px;
+  box-shadow: 0 0 0 3px var(--gold);
+}
+
+/* shelves */
+.shelf { margin-top: 48px; }
+.shelf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 12px; padding: 0 6px 14px; }
+.plate {
+  margin: 0;
+  padding: 8px 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  background: var(--mat);
+  box-shadow: 0 0 0 3px var(--plank), 0 0 0 6px var(--edge);
+}
+.count { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+
+.rack {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  grid-auto-rows: var(--R);
+  column-gap: 16px;
+  row-gap: var(--P);
+  padding: 0 10px var(--P);
+  border-inline: 6px solid var(--plank-lo);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0 var(--R),
+    var(--plank-hi) var(--R) calc(var(--R) + 4px),
+    var(--plank) calc(var(--R) + 4px) calc(var(--R) + 12px),
+    var(--plank-grain) calc(var(--R) + 12px) calc(var(--R) + 16px),
+    var(--plank) calc(var(--R) + 16px) calc(var(--R) + 20px),
+    var(--plank-lo) calc(var(--R) + 20px) calc(var(--R) + var(--P))
+  );
+  background-size: 100% calc(var(--R) + var(--P));
+  background-repeat: repeat-y;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--tile);
+  box-shadow: -4px 0 0 var(--edge), 4px 0 0 var(--edge), 0 -4px 0 var(--edge), 0 4px 0 var(--edge);
+}
+.art {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 10px 10px 0;
+  padding: 0;
+  border: 0;
+  background: var(--mat);
+  color: var(--ink-dim);
+  cursor: zoom-in;
+  box-shadow: inset 0 0 0 3px var(--edge);
+}
+.art img, .d-art img {
+  position: absolute;
+  inset: 10px;
+  width: calc(100% - 20px);
+  height: calc(100% - 20px);
+  object-fit: contain;
+}
+.ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.ph-box { width: 44px; height: 44px; outline: 4px dashed var(--steel); outline-offset: -4px; }
+.ph-t { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+.badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  padding: 3px 6px;
+  font-family: var(--font-display);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+  background: var(--gold);
+}
+.info { display: grid; gap: 2px; padding: 10px 10px 12px; }
+.t { overflow: hidden; font-size: 16px; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.by {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.like { width: 100%; margin-top: 8px; }
+.like .n { font-size: 16px; min-width: 1ch; }
+.like.big { width: auto; margin-top: 0; padding-inline: 18px; }
+
+.slot { display: flex; min-width: 0; min-height: 0; }
+.slot-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+  outline: 4px dashed var(--steel);
+  outline-offset: -4px;
+}
+.slot-btn:hover:not([aria-disabled="true"]) { color: var(--gold); outline-color: var(--gold); }
+.slot-btn[aria-disabled="true"] { cursor: default; opacity: 0.7; }
+.slot-btn:focus-visible { outline: 4px solid var(--ink); }
+.plus {
+  width: 30px;
+  height: 30px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 6px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 6px 100% no-repeat;
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px));
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* overlays */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: rgba(7, 10, 18, 0.82);
+}
+.panel {
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  max-height: calc(100vh - 56px);
+  max-height: calc(100dvh - 56px);
+  overflow: auto;
+  padding: 20px;
+  background: var(--tile);
+  box-shadow: 0 0 0 4px var(--plank), 0 0 0 8px var(--edge);
+}
+.panel.narrow { max-width: 520px; }
+.p-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.kicker { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.d-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; }
+.d-art { position: relative; aspect-ratio: 1 / 1; max-height: 62vh; min-height: 240px; max-width: 100%; background: var(--mat); box-shadow: inset 0 0 0 3px var(--edge); }
+.d-info { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.d-title { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
+.d-note { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.d-by { margin: 0; font-family: var(--font-display); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.d-acts { display: flex; flex-wrap: wrap; gap: 14px; }
+
+form { display: grid; gap: 16px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+label, .lab { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+input[type="text"], input[type="url"], select, textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--mat);
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--edge);
+}
+input[type="file"] { width: 100%; min-width: 0; font: inherit; font-size: 14px; color: var(--ink-dim); }
+textarea { resize: vertical; min-height: 84px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.hint { margin: 0; font-size: 14px; color: var(--ink-dim); }
+.prev { position: relative; height: 120px; background: var(--mat); box-shadow: inset 0 0 0 3px var(--edge); }
+.prev img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; }
+.ferr { margin: 0; min-height: 0; color: var(--danger); font-size: 15px; }
+.f-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 80;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  color: var(--ink);
+  background: var(--mat);
+  box-shadow: 0 0 0 3px var(--gold);
+}
+
+/* admin portal */
+.panel.wide { max-width: 1000px; }
+.a-sec { display: grid; gap: 12px; margin-top: 26px; }
+.a-h { margin: 0; font-family: var(--font-display); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.a-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
+.a-tile { padding: 12px; background: var(--mat); box-shadow: 0 0 0 3px var(--edge); }
+.a-tile b { display: block; font-family: var(--font-display); font-size: 28px; line-height: 1.1; color: var(--gold); font-variant-numeric: tabular-nums; }
+.a-tile span { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); }
+.winners { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+.win { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; min-width: 0; padding: 12px; background: var(--mat); box-shadow: 0 0 0 3px var(--edge); }
+.w-art { position: relative; width: 72px; height: 72px; background: var(--wall); box-shadow: inset 0 0 0 3px var(--edge); }
+.w-art img { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); object-fit: contain; }
+.w-art .ph-t { display: none; }
+.w-art .ph-box { width: 28px; height: 28px; }
+.w-body { display: grid; align-content: start; gap: 2px; min-width: 0; }
+.w-k { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.w-t { font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.w-m { font-size: 14px; color: var(--ink-dim); overflow-wrap: anywhere; }
+.bar-row { display: grid; grid-template-columns: minmax(84px, 150px) minmax(0, 1fr) 4ch; align-items: center; gap: 12px; }
+.bar-l { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+.bar-track { height: 20px; background: var(--mat); box-shadow: inset 0 0 0 3px var(--edge); }
+.bar-fill { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--gold) 0 12px, var(--gold-hi) 12px 16px); }
+.bar-v { font-family: var(--font-display); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 12px; }
+.tbl { overflow-x: auto; background: var(--mat); box-shadow: inset 0 0 0 3px var(--edge); }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tbl th, .tbl td { padding: 10px 12px; text-align: left; white-space: nowrap; }
+.tbl th { font-family: var(--font-display); font-size: 10px; font-weight: 400; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 3px solid var(--edge); }
+.tbl td { border-bottom: 2px solid rgba(10, 14, 23, 0.7); }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl td.name { min-width: 150px; white-space: normal; overflow-wrap: anywhere; }
+.tbl td.empty { color: var(--ink-dim); text-align: center; padding: 18px; }
+.a-acts { display: flex; flex-wrap: wrap; gap: 14px; }
+
+@media (max-width: 700px) {
+  .d-grid { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 16px; }
+  .sign::before { left: 12%; }
+  .sign::after { right: 12%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <main id="app">
+    <header class="top">
+      <div class="sign">
+        <h1>Merch Garage</h1>
+        <p class="sub">FSAE at Berkeley &middot; design drafts</p>
+      </div>
+    </header>
+    <p class="tagline">Pick up a draft, give it a thumbs up, put your own on a shelf. Keep it civil.</p>
+
+    <section class="bar" aria-label="Gallery controls">
+      <div id="stats" role="status">Loading the shelves</div>
+      <div class="ctl">
+        <div class="seg" role="group" aria-label="Sort designs">
+          <button class="pxb" type="button" id="sort-liked" aria-pressed="true">Most liked</button>
+          <button class="pxb" type="button" id="sort-new" aria-pressed="false">Newest</button>
+        </div>
+        <button class="pxb" type="button" id="mine" aria-pressed="false">Liked by me</button>
+        <button class="pxb primary" type="button" id="add-top">Add a design</button>
+        <button class="pxb ghost" type="button" id="open-admin">Admin</button>
+        <button class="pxb" type="button" id="auth">Sign in with Google</button>
+      </div>
+    </section>
+
+    <p class="note" id="note" role="status" hidden></p>
+
+    <div id="shelves"></div>
+
+    <p class="foot">Shelves refresh every 20 seconds</p>
+  </main>
+</div>
+
+<div class="overlay" id="detail" hidden></div>
+<div class="overlay" id="formov" hidden></div>
+<div class="overlay" id="adminov" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.53.0/dist/umd/supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+
+  var SHELVES = [
+    { id: 'sticker', name: 'Stickers', add: 'Add a sticker' },
+    { id: 'magnet', name: 'Magnets', add: 'Add a magnet' },
+    { id: 'card', name: 'Business cards', add: 'Add a card' },
+    { id: 'other', name: 'Everything else', add: 'Add merch' }
+  ];
+
+  var state = {
+    designs: [], counts: new Map(), mine: new Set(), voters: 0, names: {}, email: '',
+    meId: null, canWrite: null, canEdit: false,
+    sort: 'liked', mineOnly: false,
+    openId: null, confirmDel: false, detailFresh: false, opener: null,
+    formOpen: false, formKind: 'sticker',
+    dbOk: null, err: null, slow: false, loaded: false
+  };
+  var db = null, assets = true;
+
+  /* ---------- helpers ---------- */
+  function h(tag, props) {
+    var e = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v == null || v === false) return;
+        if (k === 'class') e.className = v;
+        else if (k === 'text') e.textContent = v;
+        else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+        else if (v === true) e.setAttribute(k, '');
+        else e.setAttribute(k, v);
+      });
+    }
+    var kids = Array.prototype.slice.call(arguments, 2);
+    kids.forEach(function (c) {
+      if (Array.isArray(c)) c.forEach(function (x) { if (x != null && x !== false) e.append(x.nodeType ? x : document.createTextNode(String(x))); });
+      else if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    });
+    return e;
+  }
+
+  var THUMB = [
+    '......##....', '.....###....', '.....##.....', '.....##.....',
+    '##..######..', '##.########.', '##.########.', '##.########.',
+    '##..#######.', '##..######..', '##...####...'
+  ];
+  function thumb() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 12 11');
+    s.setAttribute('width', '24');
+    s.setAttribute('height', '22');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('focusable', 'false');
+    var d = '';
+    THUMB.forEach(function (r, y) { for (var x = 0; x < r.length; x++) if (r[x] === '#') d += 'M' + x + ' ' + y + 'h1v1h-1z'; });
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', 'currentColor');
+    p.setAttribute('shape-rendering', 'crispEdges');
+    s.appendChild(p);
+    return s;
+  }
+
+  var isImg = function (id) { return typeof id === 'string' && /^https:\/\//i.test(id); };
+  var isHttps = function (u) { return typeof u === 'string' && /^https:\/\//i.test(u); };
+  var kindOf = function (d) { return SHELVES.some(function (s) { return s.id === d.kind; }) ? d.kind : 'other'; };
+  var likesOf = function (id) { return state.counts.get(id) || 0; };
+  var iLike = function (id) { return state.mine.has(id); };
+  function authorName(d) {
+    if (d.authorId && d.authorId === state.meId) return 'you';
+    return d.authorName || 'a teammate';
+  }
+
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 4200);
+  }
+
+  function syncInert() {
+    $('#app').inert = !$('#detail').hidden || !$('#formov').hidden || !$('#adminov').hidden;
+  }
+
+  /* ---------- art ---------- */
+  function placeholder(d) {
+    return h('span', { class: 'ph' }, h('span', { class: 'ph-box' }), h('span', { class: 'ph-t', text: d.link ? 'Link only' : 'No art yet' }));
+  }
+  function artEl(d, alt) {
+    if (!isImg(d.image)) return placeholder(d);
+    var i = h('img', { src: d.image, alt: alt || '', decoding: 'async' });
+    i.addEventListener('error', function () { i.replaceWith(placeholder(d)); });
+    return i;
+  }
+
+  /* ---------- rendering ---------- */
+  function likeBtn(d, big) {
+    var n = likesOf(d.id), mine = iLike(d.id);
+    return h('button', {
+      class: 'pxb like' + (big ? ' big' : ''), type: 'button', 'data-k': 'like',
+      'aria-pressed': String(mine),
+      'aria-label': 'Thumbs up for ' + d.title + '. ' + n + (n === 1 ? ' like' : ' likes'),
+      onclick: function (e) { e.stopPropagation(); toggleLike(d.id); }
+    }, thumb(), h('span', { class: 'n', text: String(n) }));
+  }
+
+  function tile(d, max) {
+    var likes = likesOf(d.id);
+    var art = h('button', {
+      class: 'art', type: 'button', 'aria-label': 'Open ' + d.title,
+      onclick: function (e) { openDetail(d.id, e.currentTarget); }
+    }, artEl(d, ''), likes > 0 && likes === max ? h('span', { class: 'badge', text: 'Top pick' }) : null);
+    return h('li', { class: 'item' }, art,
+      h('div', { class: 'info' },
+        h('div', { class: 't', text: d.title }),
+        h('div', { class: 'by', text: 'by ' + authorName(d) }),
+        likeBtn(d, false)));
+  }
+
+  function renderShelves() {
+    var frag = document.createDocumentFragment();
+    SHELVES.forEach(function (sh) {
+      var items = state.designs.filter(function (d) { return kindOf(d) === sh.id; });
+      if (state.mineOnly) items = items.filter(function (d) { return iLike(d.id); });
+      items.sort(state.sort === 'new'
+        ? function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }
+        : function (a, b) { return likesOf(b.id) - likesOf(a.id) || (b.createdAt || 0) - (a.createdAt || 0); });
+      var max = items.reduce(function (m, d) { return Math.max(m, likesOf(d.id)); }, 0);
+      var canAdd = !!db && !!state.meId && state.canWrite !== false;
+      var slot = h('li', { class: 'slot' },
+        h('button', {
+          class: 'slot-btn', type: 'button', 'aria-disabled': canAdd ? null : 'true',
+          onclick: function () { openForm(sh.id); }
+        }, h('span', { class: 'plus', 'aria-hidden': 'true' }), sh.add));
+      var head = h('div', { class: 'shelf-head' },
+        h('h2', { class: 'plate', id: 'shelf-' + sh.id, text: sh.name }),
+        h('span', { class: 'count', text: items.length + (items.length === 1 ? ' design' : ' designs') + ' on the shelf' }));
+      var rack = h('ul', { class: 'rack', 'aria-labelledby': 'shelf-' + sh.id },
+        items.map(function (d) { return tile(d, max); }), slot);
+      frag.append(h('section', { class: 'shelf' }, head, rack));
+    });
+    $('#shelves').replaceChildren(frag);
+  }
+
+  function renderStats() {
+    var n = state.designs.length;
+    var t = state.designs.reduce(function (s, d) { return s + likesOf(d.id); }, 0);
+    var txt;
+    if (state.dbOk === null) txt = 'Loading the shelves';
+    else if (!db) txt = 'Shelves offline';
+    else if (!state.loaded) txt = 'Loading the shelves';
+    else if (n === 0) txt = 'Empty shelves. First draft wins.';
+    else txt = n + (n === 1 ? ' design' : ' designs') + ' · ' + t + (t === 1 ? ' thumbs up' : ' thumbs up');
+    $('#stats').textContent = txt;
+    $('#sort-liked').setAttribute('aria-pressed', String(state.sort === 'liked'));
+    $('#sort-new').setAttribute('aria-pressed', String(state.sort === 'new'));
+    var mine = $('#mine');
+    mine.setAttribute('aria-pressed', String(state.mineOnly));
+    if (!state.meId) mine.setAttribute('aria-disabled', 'true'); else mine.removeAttribute('aria-disabled');
+    var au = $('#auth');
+    au.textContent = state.meId ? 'Sign out' : 'Sign in with Google';
+    var add = $('#add-top');
+    if (db && state.meId && state.canWrite !== false) add.removeAttribute('aria-disabled'); else add.setAttribute('aria-disabled', 'true');
+  }
+
+  function renderNote() {
+    var n = $('#note'), msg = '';
+    if (state.dbOk === false) msg = 'This site is not connected to its database yet. Paste your Supabase project URL and key into index.html.';
+    else if (state.err) msg = 'Could not load the shelves (' + state.err + '). Reload the page to try again.';
+    else if (state.slow) msg = 'Still trying to reach the shelves. What you see may be out of date.';
+    else if (db && state.canWrite === false) msg = 'You are signed in as ' + state.email + ', which is not an @berkeley.edu account. Sign out and use your Berkeley Google account to add designs and vote.';
+    else if (db && state.loaded && !state.meId) msg = 'You are just browsing. Sign in with your @berkeley.edu Google account to add designs and vote.';
+    n.textContent = msg;
+    n.hidden = !msg;
+  }
+
+  function render() {
+    renderStats();
+    renderNote();
+    renderShelves();
+    renderDetail();
+    renderAdmin();
+  }
+
+  /* ---------- detail ---------- */
+  function openDetail(id, opener) {
+    state.openId = id; state.confirmDel = false; state.detailFresh = true;
+    state.opener = opener || document.activeElement;
+    renderDetail();
+  }
+  function closeDetail() {
+    state.openId = null;
+    renderDetail();
+  }
+  function restoreFocus() {
+    if (state.opener && state.opener.isConnected) state.opener.focus();
+    state.opener = null;
+  }
+
+  function renderDetail() {
+    var root = $('#detail');
+    var d = state.designs.filter(function (x) { return x.id === state.openId; })[0];
+    if (!d) {
+      if (!root.hidden) { root.hidden = true; root.replaceChildren(); syncInert(); restoreFocus(); }
+      return;
+    }
+    var keep = root.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null;
+    var sh = SHELVES.filter(function (s) { return s.id === kindOf(d); })[0];
+    var canRm = (d.authorId && d.authorId === state.meId) || state.canEdit;
+
+    var rm = null;
+    if (canRm) {
+      rm = state.confirmDel
+        ? h('div', { class: 'd-acts' },
+            h('button', { class: 'pxb danger', type: 'button', 'data-k': 'rm2', onclick: function () { removeDesign(d); } }, 'Yes, remove it'),
+            h('button', { class: 'pxb', type: 'button', 'data-k': 'rm0', onclick: function () { state.confirmDel = false; renderDetail(); } }, 'Keep it'))
+        : h('div', { class: 'd-acts' },
+            h('button', { class: 'pxb ghost small', type: 'button', 'data-k': 'rm', onclick: function () { state.confirmDel = true; renderDetail(); } }, 'Remove'));
+    }
+
+    var when = d.createdAt ? new Date(d.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    var panel = h('div', { class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'd-title' },
+      h('div', { class: 'p-top' },
+        h('span', { class: 'kicker', text: sh.name }),
+        h('button', { class: 'pxb small', type: 'button', 'data-k': 'close', onclick: closeDetail }, 'Close')),
+      h('div', { class: 'd-grid' },
+        h('div', { class: 'd-art' }, artEl(d, d.title)),
+        h('div', { class: 'd-info' },
+          h('h2', { class: 'd-title', id: 'd-title', text: d.title }),
+          d.note ? h('p', { class: 'd-note', text: d.note }) : null,
+          h('p', { class: 'd-by', text: 'by ' + authorName(d) + (when ? ' · ' + when : '') }),
+          h('div', { class: 'd-acts' },
+            likeBtn(d, true),
+            isHttps(d.link) ? h('a', { class: 'pxb', href: d.link, target: '_blank', rel: 'noopener noreferrer', 'data-k': 'src' }, 'Open source') : null),
+          rm)));
+    root.replaceChildren(panel);
+    root.hidden = false;
+    syncInert();
+    var target = keep ? root.querySelector('[data-k="' + keep + '"]') : (state.detailFresh ? root.querySelector('[data-k="close"]') : null);
+    state.detailFresh = false;
+    if (target) target.focus();
+  }
+
+  async function removeDesign(d) {
+    if (!db) return;
+    try {
+      var r = await db.from('designs').delete().eq('id', d.id).select('id');
+      if (r.error) throw r.error;
+      if (!r.data || !r.data.length) { toast('You can only remove your own designs.'); return; }
+      if (d.path) db.storage.from(BUCKET).remove([d.path]).then(function () {}, function () {});
+      state.openId = null;
+      renderDetail();
+      toast('Removed from the shelf.');
+      loadAll();
+    } catch (e) {
+      toast('Could not remove it. Try again.');
+    }
+  }
+
+  /* ---------- likes ---------- */
+  var busyLike = new Set();
+  async function toggleLike(id) {
+    if (!db) { toast('Still connecting to the shelves.'); return; }
+    if (!state.meId) { toast('Sign in with your Berkeley Google account to vote.'); return; }
+    if (state.canWrite === false) { toast('Use an @berkeley.edu account to vote.'); return; }
+    if (busyLike.has(id)) return;
+    busyLike.add(id);
+    var was = state.mine.has(id);
+    if (was) { state.mine.delete(id); state.counts.set(id, Math.max(0, likesOf(id) - 1)); }
+    else { state.mine.add(id); state.counts.set(id, likesOf(id) + 1); }
+    render();
+    var r = was
+      ? await db.from('votes').delete().match({ design_id: id, user_id: state.meId })
+      : await db.from('votes').insert({ design_id: id });
+    busyLike.delete(id);
+    if (r.error && r.error.code !== '23505') toast('Could not save your thumbs up. Try again.');
+    loadAll();
+  }
+
+  /* ---------- add form ---------- */
+  function openForm(kind) {
+    if (!db) { toast('Still connecting to the shelves.'); return; }
+    if (!state.meId) { toast('Sign in with your Berkeley Google account to add designs.'); return; }
+    if (state.canWrite === false) { toast('Use an @berkeley.edu account to add designs.'); return; }
+    state.formOpen = true;
+    state.formKind = kind || 'sticker';
+    state.opener = document.activeElement;
+    renderForm();
+  }
+  function closeForm() {
+    state.formOpen = false;
+    var root = $('#formov');
+    root.hidden = true;
+    root.replaceChildren();
+    syncInert();
+    restoreFocus();
+  }
+
+  function uploadMsg(e) {
+    var m = String((e && e.message) || '').toLowerCase();
+    if (m.indexOf('size') > -1 || m.indexOf('large') > -1 || (e && e.statusCode === '413')) return 'That image is too big. Try a smaller one.';
+    if (m.indexOf('mime') > -1 || m.indexOf('type') > -1) return 'Use a PNG, JPG, WebP or GIF image.';
+    if (m.indexOf('row-level') > -1 || m.indexOf('policy') > -1) return 'Only @berkeley.edu accounts can upload.';
+    return 'The image did not upload. Try again.';
+  }
+
+  async function shrink(file) {
+    try {
+      var bmp = await createImageBitmap(file);
+      var s = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * s));
+      c.height = Math.max(1, Math.round(bmp.height * s));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      var blob = await new Promise(function (r) { c.toBlob(r, 'image/webp', 0.9); });
+      if (blob && blob.type === 'image/webp') return blob;
+      blob = await new Promise(function (r) { c.toBlob(r, 'image/png'); });
+      if (blob) return blob;
+    } catch (e) { /* fall through to the original */ }
+    return file;
+  }
+
+  function renderForm() {
+    var root = $('#formov');
+    var err = h('p', { class: 'ferr', id: 'f-err', role: 'alert' });
+    var title = h('input', { id: 'f-title', type: 'text', maxlength: '40', required: true, autocomplete: 'off', placeholder: 'Lap-time sticker v2' });
+    var kind = h('select', { id: 'f-kind' }, SHELVES.map(function (s) { return h('option', { value: s.id, selected: s.id === state.formKind }, s.name); }));
+    var kindHint = h('p', { class: 'hint', id: 'f-kind-hint' });
+    function syncHint() { kindHint.textContent = kind.value === 'card' ? 'Business cards are usually 3.5 × 2 in.' : ''; kindHint.hidden = !kindHint.textContent; }
+    kind.addEventListener('change', syncHint);
+    syncHint();
+
+    var file = h('input', { id: 'f-file', type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', disabled: !assets });
+    var prev = h('div', { class: 'prev', hidden: true });
+    var url = null;
+    file.addEventListener('change', function () {
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      var f = file.files && file.files[0];
+      if (!f) { prev.hidden = true; prev.replaceChildren(); return; }
+      url = URL.createObjectURL(f);
+      prev.replaceChildren(h('img', { src: url, alt: 'Preview of the chosen image' }));
+      prev.hidden = false;
+    });
+    var link = h('input', { id: 'f-link', type: 'url', autocomplete: 'off', placeholder: 'https://' });
+    var note = h('textarea', { id: 'f-note', maxlength: '140', rows: '3', placeholder: 'What is it, and what should people look at?' });
+    var cancel = h('button', { class: 'pxb', type: 'button', onclick: closeForm }, 'Cancel');
+    var go = h('button', { class: 'pxb primary', type: 'submit' }, 'Put it on the shelf');
+
+    var form = h('form', { novalidate: true },
+      h('div', { class: 'field' }, h('label', { for: 'f-title' }, 'Name'), title),
+      h('div', { class: 'field' }, h('label', { for: 'f-kind' }, 'Shelf'), kind, kindHint),
+      h('div', { class: 'field' }, h('label', { for: 'f-file' }, 'Image'), file, prev,
+        h('p', { class: 'hint', text: assets ? 'PNG, JPG, WebP or GIF. Big files get shrunk for the shelf.' : 'Image upload is not available for your view. Paste a link below instead.' })),
+      h('div', { class: 'field' }, h('label', { for: 'f-link' }, 'Link (optional)'), link,
+        h('p', { class: 'hint', text: 'A Figma, Drive or Canva link, starting with https://.' })),
+      h('div', { class: 'field' }, h('label', { for: 'f-note' }, 'Note (optional)'), note),
+      err,
+      h('div', { class: 'f-acts' }, cancel, go));
+
+    function setBusy(b) {
+      [title, kind, link, note, cancel, go].forEach(function (el) { el.disabled = b; });
+      if (assets) file.disabled = b;
+      go.textContent = b ? 'Saving…' : 'Put it on the shelf';
+    }
+    function fail(msg, el) { err.textContent = msg; setBusy(false); if (el) el.focus(); }
+
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      err.textContent = '';
+      var t = title.value.trim();
+      var l = link.value.trim();
+      var f = file.files && file.files[0];
+      if (!t) return fail('Give it a name.', title);
+      if (l && !isHttps(l)) return fail('Links need to start with https://', link);
+      if (!f && !l) return fail('Add an image or a link so people can see the draft.', file.disabled ? link : file);
+      setBusy(true);
+      var imagePath = null;
+      if (f) {
+        if (!assets) return fail('Image upload is not available for your view. Share a link instead.', link);
+        try {
+          var blob = await shrink(f);
+          var ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : 'gif';
+          imagePath = state.meId + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.' + ext;
+          var up = await db.storage.from(BUCKET).upload(imagePath, blob, { contentType: blob.type || 'image/png', upsert: false });
+          if (up.error) throw up.error;
+        } catch (e) { return fail(uploadMsg(e)); }
+      }
+      try {
+        var ins = await db.from('designs').insert({
+          title: t, kind: kind.value, note: note.value.trim(), link: l || null, image_path: imagePath
+        });
+        if (ins.error) throw ins.error;
+        if (url) URL.revokeObjectURL(url);
+        closeForm();
+        toast('On the shelf.');
+        loadAll();
+      } catch (e) {
+        fail(e && e.code === '42501' ? 'Only @berkeley.edu accounts can add designs.' : 'Could not save. Try again.');
+      }
+    });
+
+    var panel = h('div', { class: 'panel narrow', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'f-h' },
+      h('div', { class: 'p-top' },
+        h('span', { class: 'kicker', id: 'f-h', text: 'New design' }),
+        h('button', { class: 'pxb small', type: 'button', onclick: closeForm }, 'Close')),
+      form);
+    root.replaceChildren(panel);
+    root.hidden = false;
+    syncInert();
+    title.focus();
+  }
+
+  /* ---------- admin portal ---------- */
+  // A casual gate for the club, not security: anyone who can open this page can read its source.
+  var ADMIN_HASH = '7cab99ec9cc5243e007e350b89864ccd101aa9ed53e1af5012428e6d3572f663';
+  state.adminOpen = false; state.adminOk = false; state.adminFresh = false; state.adminShelf = 'all';
+
+  async function sha256hex(s) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function ranked(list) {
+    var arr = list.map(function (d) { return { d: d, likes: likesOf(d.id) }; })
+      .sort(function (a, b) { return b.likes - a.likes || (b.d.createdAt || 0) - (a.d.createdAt || 0); });
+    var rank = 0, prev = null;
+    arr.forEach(function (r, i) { if (r.likes !== prev) { rank = i + 1; prev = r.likes; } r.rank = rank; });
+    return arr;
+  }
+  function totals() {
+    var total = 0;
+    state.designs.forEach(function (d) { total += likesOf(d.id); });
+    return { designs: state.designs.length, total: total, voters: state.voters };
+  }
+  function shelfItems(sh) { return state.designs.filter(function (d) { return kindOf(d) === sh.id; }); }
+  function shelfLikes(items) { return items.reduce(function (s, d) { return s + likesOf(d.id); }, 0); }
+  function topOf(items) {
+    var r = ranked(items);
+    return r.length && r[0].likes > 0 ? r.filter(function (x) { return x.likes === r[0].likes; }) : [];
+  }
+
+  function summaryText() {
+    var t = totals();
+    var lines = ['Merch Garage results', 'Designs: ' + t.designs + ' | Thumbs up: ' + t.total + ' | Voters: ' + t.voters, ''];
+    SHELVES.forEach(function (sh) {
+      var top = topOf(shelfItems(sh));
+      lines.push(sh.name + ': ' + (top.length ? top.map(function (x) { return x.d.title; }).join(' / ') + ' (' + top[0].likes + ')' : 'no thumbs up yet'));
+    });
+    lines.push('', 'Top 5 overall:');
+    ranked(state.designs).slice(0, 5).forEach(function (r) { lines.push(r.rank + '. ' + r.d.title + ' - ' + r.likes); });
+    return lines.join('\n');
+  }
+  function copySummary() {
+    var txt = summaryText();
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { toast('Copying is not available here.'); return; }
+    navigator.clipboard.writeText(txt).then(function () { toast('Summary copied.'); }, function () { toast('Could not copy. Try again.'); });
+  }
+
+  function openAdmin() {
+    state.adminOpen = true; state.adminFresh = true; state.opener = document.activeElement;
+    renderAdmin();
+  }
+  function closeAdmin() {
+    state.adminOpen = false;
+    renderAdmin();
+  }
+
+  function adminGate() {
+    var input = h('input', { id: 'a-code', type: 'password', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'data-k': 'focus' });
+    var err = h('p', { class: 'ferr', role: 'alert' });
+    var form = h('form', { novalidate: true },
+      h('div', { class: 'field' }, h('label', { for: 'a-code' }, 'Access code'), input),
+      err,
+      h('div', { class: 'f-acts' }, h('button', { class: 'pxb primary', type: 'submit' }, 'Unlock')));
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var v = input.value.trim().toUpperCase();
+      if (!v) { err.textContent = 'Enter the access code.'; return; }
+      var ok = false;
+      try { ok = (await sha256hex(v)) === ADMIN_HASH; }
+      catch (e) { err.textContent = 'This browser cannot check the code.'; return; }
+      if (ok) { state.adminOk = true; state.adminFresh = true; renderAdmin(); }
+      else { err.textContent = 'That code did not match.'; input.value = ''; input.focus(); }
+    });
+    return h('div', { class: 'panel narrow', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'a-h' },
+      h('div', { class: 'p-top' },
+        h('span', { class: 'kicker', id: 'a-h', text: 'Admin' }),
+        h('button', { class: 'pxb small', type: 'button', 'data-k': 'close', onclick: closeAdmin }, 'Close')),
+      h('p', { class: 'hint', text: 'Enter the club code to see the results.' }),
+      form);
+  }
+
+  function winnerCard(sh) {
+    var items = shelfItems(sh), top = topOf(items);
+    var lead = top[0];
+    var art = h('div', { class: 'w-art' }, lead ? artEl(lead.d, '') : placeholder({}));
+    var body = h('div', { class: 'w-body' }, h('span', { class: 'w-k', text: sh.name }));
+    if (!items.length) body.append(h('span', { class: 'w-m', text: 'Nothing on this shelf yet.' }));
+    else if (!lead) body.append(h('span', { class: 'w-m', text: items.length + (items.length === 1 ? ' design, ' : ' designs, ') + 'no thumbs up yet.' }));
+    else {
+      body.append(h('span', { class: 'w-t', text: lead.d.title }),
+        h('span', { class: 'w-m', text: lead.likes + (lead.likes === 1 ? ' thumbs up' : ' thumbs up') + ' · by ' + authorName(lead.d) }));
+      if (top.length > 1) body.append(h('span', { class: 'w-m', text: 'Tied with ' + top.slice(1).map(function (x) { return x.d.title; }).join(', ') }));
+    }
+    return h('div', { class: 'win' }, art, body);
+  }
+
+  function adminDash() {
+    var t = totals();
+    var avg = t.designs ? (t.total / t.designs).toFixed(1) : '0.0';
+    var tiles = [['Designs', t.designs], ['Thumbs up', t.total], ['Voters', t.voters], ['Avg per design', avg]].map(function (x) {
+      return h('div', { class: 'a-tile' }, h('b', { text: String(x[1]) }), h('span', { text: x[0] }));
+    });
+
+    var maxShelf = SHELVES.reduce(function (m, sh) { return Math.max(m, shelfLikes(shelfItems(sh))); }, 0);
+    var bars = SHELVES.map(function (sh) {
+      var n = shelfLikes(shelfItems(sh));
+      var fill = h('span', { class: 'bar-fill' });
+      fill.style.width = (maxShelf ? Math.round(n / maxShelf * 100) : 0) + '%';
+      return h('div', { class: 'bar-row' }, h('span', { class: 'bar-l', text: sh.name }), h('span', { class: 'bar-track' }, fill), h('span', { class: 'bar-v', text: String(n) }));
+    });
+
+    var chips = [{ id: 'all', name: 'All shelves' }].concat(SHELVES).map(function (s) {
+      return h('button', {
+        class: 'pxb small', type: 'button', 'data-k': 'f-' + s.id, 'aria-pressed': String(state.adminShelf === s.id),
+        onclick: function () { state.adminShelf = s.id; renderAdmin(); }
+      }, s.name);
+    });
+    var list = state.adminShelf === 'all' ? state.designs : state.designs.filter(function (d) { return kindOf(d) === state.adminShelf; });
+    var rows = ranked(list).map(function (r) {
+      var sh = SHELVES.filter(function (s) { return s.id === kindOf(r.d); })[0];
+      return h('tr', null,
+        h('td', { class: 'num', text: String(r.rank) }),
+        h('td', { class: 'name', text: r.d.title }),
+        h('td', { text: sh.name }),
+        h('td', { class: 'num', text: String(r.likes) }),
+        h('td', { text: authorName(r.d) }),
+        h('td', { text: r.d.createdAt ? new Date(r.d.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '' }));
+    });
+    if (!rows.length) rows = [h('tr', null, h('td', { class: 'empty', colspan: '6', text: 'No designs here yet.' }))];
+    var table = h('table', null,
+      h('thead', null, h('tr', null,
+        h('th', { class: 'num', scope: 'col', text: 'Rank' }), h('th', { scope: 'col', text: 'Design' }), h('th', { scope: 'col', text: 'Shelf' }),
+        h('th', { class: 'num', scope: 'col', text: 'Thumbs up' }), h('th', { scope: 'col', text: 'By' }), h('th', { scope: 'col', text: 'Added' }))),
+      h('tbody', null, rows));
+
+    return h('div', { class: 'panel wide', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'a-h' },
+      h('div', { class: 'p-top' },
+        h('span', { class: 'kicker', id: 'a-h', text: 'Admin · results' }),
+        h('button', { class: 'pxb small', type: 'button', 'data-k': 'close', onclick: closeAdmin }, 'Close')),
+      h('div', { class: 'a-tiles' }, tiles),
+      h('section', { class: 'a-sec' }, h('h2', { class: 'a-h', text: 'Most liked on each shelf' }), h('div', { class: 'winners' }, SHELVES.map(winnerCard))),
+      h('section', { class: 'a-sec' }, h('h2', { class: 'a-h', text: 'Thumbs up by shelf' }), bars),
+      h('section', { class: 'a-sec' }, h('h2', { class: 'a-h', text: 'All designs, ranked' }), h('div', { class: 'chips' }, chips), h('div', { class: 'tbl' }, table)),
+      h('div', { class: 'a-sec a-acts' },
+        h('button', { class: 'pxb primary', type: 'button', 'data-k': 'copy', onclick: copySummary }, 'Copy summary'),
+        h('button', { class: 'pxb', type: 'button', 'data-k': 'lock', onclick: function () { state.adminOk = false; state.adminFresh = true; renderAdmin(); } }, 'Lock')));
+  }
+
+  function renderAdmin() {
+    var root = $('#adminov');
+    if (!state.adminOpen) {
+      if (!root.hidden) { root.hidden = true; root.replaceChildren(); syncInert(); restoreFocus(); }
+      return;
+    }
+    // keep the code box (and anything typed) intact while live data keeps arriving
+    if (!state.adminOk && !root.hidden && !state.adminFresh) return;
+    var keep = root.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null;
+    root.replaceChildren(state.adminOk ? adminDash() : adminGate());
+    root.hidden = false;
+    syncInert();
+    var target = keep ? root.querySelector('[data-k="' + keep + '"]') : null;
+    if (!target && state.adminFresh) target = root.querySelector('[data-k="focus"]') || root.querySelector('[data-k="close"]');
+    state.adminFresh = false;
+    if (target) target.focus();
+  }
+
+  /* ---------- data ---------- */
+  var BUCKET = 'designs';
+  var DOMAIN = /@berkeley\.edu$/i;
+
+  function mapRow(r) {
+    var url = null;
+    if (r.image_path) url = db.storage.from(BUCKET).getPublicUrl(r.image_path).data.publicUrl;
+    return {
+      id: r.id, title: r.title, kind: r.kind, note: r.note, link: r.link,
+      image: url, path: r.image_path, authorId: r.author_id, authorName: r.author_name,
+      createdAt: Date.parse(r.created_at) || 0
+    };
+  }
+
+  var loading = false, again = false;
+  async function loadAll() {
+    if (!db) return;
+    if (loading) { again = true; return; }
+    loading = true;
+    try {
+      var calls = [
+        db.from('designs').select('*').order('created_at', { ascending: false }),
+        db.from('design_likes').select('design_id,likes'),
+        db.from('gallery_totals').select('voters').maybeSingle()
+      ];
+      if (state.meId) calls.push(db.from('votes').select('design_id').eq('user_id', state.meId));
+      var res = await Promise.all(calls);
+      if (res[0].error) throw res[0].error;
+      state.designs = (res[0].data || []).map(mapRow);
+      var counts = new Map();
+      (res[1].data || []).forEach(function (r) { counts.set(r.design_id, Number(r.likes) || 0); });
+      state.counts = counts;
+      state.voters = res[2].data ? Number(res[2].data.voters) || 0 : 0;
+      state.mine = new Set(res[3] && res[3].data ? res[3].data.map(function (r) { return r.design_id; }) : []);
+      state.err = null; state.slow = false; state.loaded = true;
+    } catch (e) {
+      state.err = (e && (e.code || e.message)) || 'error';
+    }
+    loading = false;
+    render();
+    if (again) { again = false; loadAll(); }
+  }
+
+  async function applySession(session) {
+    var u = session && session.user;
+    state.meId = u ? u.id : null;
+    state.email = (u && u.email) || '';
+    state.canWrite = u ? DOMAIN.test(state.email) : null;
+    state.canEdit = false;
+    if (u) {
+      try { var r = await db.rpc('is_admin'); state.canEdit = r.data === true; } catch (e) { /* not an admin */ }
+    }
+    await loadAll();
+  }
+
+  function signIn() {
+    if (!db) { toast('The site is not connected to its database yet.'); return; }
+    db.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname, queryParams: { hd: 'berkeley.edu' } }
+    });
+  }
+  function signOut() {
+    db.auth.signOut().then(function () { toast('Signed out.'); });
+  }
+
+  /* ---------- background art ---------- */
+  var stage = $('#stage'), cv = $('#bg');
+  function tok(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function paint() {
+    var S = 4, w = stage.clientWidth, hh = stage.clientHeight;
+    if (!w || !hh) return;
+    var W = Math.ceil(w / S), H = Math.ceil(hh / S);
+    cv.width = W; cv.height = H;
+    cv.style.width = (W * S) + 'px'; cv.style.height = (H * S) + 'px';
+    var g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    var C = { wall: tok('--wall'), mortar: tok('--mortar'), floor: tok('--floor'), steel: tok('--steel'), tire: tok('--tire'), red: tok('--red'), gold: tok('--gold') };
+    var rnd = mulberry32(7);
+
+    // wall: cinder blocks with tone shifts
+    g.fillStyle = C.wall; g.fillRect(0, 0, W, H);
+    var bh = 8, bw = 22;
+    for (var y = 0, row = 0; y < H; y += bh, row++) {
+      var off = row % 2 ? -Math.floor(bw / 2) : 0;
+      for (var x = off; x < W; x += bw) {
+        var x0 = Math.max(x + 1, 0);
+        g.fillStyle = 'rgba(255,255,255,' + (rnd() * 0.045).toFixed(3) + ')';
+        g.fillRect(x0, y + 1, x + bw - x0, bh - 1);
+      }
+      g.fillStyle = C.mortar;
+      g.fillRect(0, y, W, 1);
+      for (var xx = off; xx < W; xx += bw) if (xx >= 0) g.fillRect(xx, y, 1, bh);
+    }
+    for (var i = 0, n = W * H * 0.012; i < n; i++) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.2)';
+      g.fillRect(rnd() * W | 0, rnd() * H | 0, 1, 1);
+    }
+
+    var fh = 16, fy = H - fh;
+
+    // pillars
+    var pw = W < 100 ? 3 : 5;
+    [0, W - pw].forEach(function (px) {
+      g.fillStyle = C.steel; g.fillRect(px, 0, pw, fy);
+      g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(px + 1, 0, 1, fy);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(px + pw - 1, 0, 1, fy);
+      for (var ry = 6; ry < fy - 2; ry += 14) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(px + Math.floor(pw / 2), ry, 1, 1); }
+    });
+
+    // work lamps with light cones
+    function lamp(cx) {
+      g.fillStyle = C.steel; g.fillRect(cx, 0, 1, 9);
+      for (var k = 0; k < 5; k++) { var half = 3 + k; g.fillRect(cx - half, 9 + k, half * 2 + 1, 1); }
+      g.fillStyle = C.gold; g.fillRect(cx - 2, 14, 5, 1);
+      for (var j = 0; j < 40; j++) {
+        var hw = 7 + Math.floor(j * 0.9);
+        var a = Math.max(0.015, 0.11 - j * 0.0026);
+        g.fillStyle = 'rgba(253,181,21,' + a.toFixed(3) + ')';
+        g.fillRect(cx - hw, 15 + j, hw * 2 + 1, 1);
+      }
+    }
+    if (W >= 90) { lamp(Math.floor(W * 0.14)); lamp(Math.floor(W * 0.86)); }
+
+    // floor
+    g.fillStyle = C.floor; g.fillRect(0, fy, W, fh);
+    g.fillStyle = C.mortar; g.fillRect(0, fy - 2, W, 2);
+    for (var hx = 0; hx < W; hx++) for (var hy = 0; hy < 4; hy++) {
+      g.fillStyle = (((hx + hy) >> 2) & 1) ? C.gold : C.tire;
+      g.fillRect(hx, fy + hy, 1, 1);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (var jx = 18; jx < W; jx += 36) g.fillRect(jx, fy + 4, 1, fh - 4);
+    g.fillRect(0, fy + 10, W, 1);
+
+    // props: tire stack left, toolbox right
+    if (W >= 120) {
+      var tx = pw + 5;
+      [fy + 1, fy - 4, fy - 9].forEach(function (ty) {
+        g.fillStyle = C.tire;
+        g.fillRect(tx + 1, ty, 14, 5); g.fillRect(tx, ty + 1, 16, 3);
+        g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(tx + 3, ty + 1, 10, 1);
+      });
+      var bx = W - pw - 5 - 26, by = fy - 6;
+      g.fillStyle = C.red; g.fillRect(bx, by, 26, 11);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(bx, by, 26, 2); g.fillRect(bx, by + 6, 26, 1);
+      g.fillStyle = C.steel; g.fillRect(bx + 8, by - 3, 10, 1); g.fillRect(bx + 8, by - 2, 1, 2); g.fillRect(bx + 17, by - 2, 1, 2);
+      g.fillStyle = C.gold; g.fillRect(bx + 3, by + 3, 2, 2); g.fillRect(bx + 21, by + 3, 2, 2);
+    }
+  }
+  var raf = 0;
+  function paintSoon() { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }
+  if (window.ResizeObserver) new ResizeObserver(paintSoon).observe(stage);
+  window.addEventListener('resize', paintSoon);
+
+  /* ---------- controls ---------- */
+  $('#sort-liked').addEventListener('click', function () { state.sort = 'liked'; render(); });
+  $('#sort-new').addEventListener('click', function () { state.sort = 'new'; render(); });
+  $('#mine').addEventListener('click', function () {
+    if (!state.meId) { toast('Sign in to keep track of what you liked.'); return; }
+    state.mineOnly = !state.mineOnly; render();
+  });
+  $('#add-top').addEventListener('click', function () { openForm('sticker'); });
+  $('#open-admin').addEventListener('click', openAdmin);
+  $('#detail').addEventListener('click', function (e) { if (e.target === $('#detail')) closeDetail(); });
+  $('#formov').addEventListener('click', function (e) { if (e.target === $('#formov')) closeForm(); });
+  $('#adminov').addEventListener('click', function (e) { if (e.target === $('#adminov')) closeAdmin(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('#adminov').hidden) closeAdmin();
+    else if (!$('#formov').hidden) closeForm();
+    else if (!$('#detail').hidden) closeDetail();
+  });
+
+  /* ---------- boot ---------- */
+  // Paste your two values from Supabase (Project Settings > API). The key is meant to be public;
+  // the security rules in setup.sql are what protect the data.
+  var SUPABASE_URL = 'PASTE_YOUR_PROJECT_URL_HERE';
+  var SUPABASE_KEY = 'PASTE_YOUR_PUBLIC_KEY_HERE';
+
+  $('#auth').addEventListener('click', function () { if (state.meId) signOut(); else signIn(); });
+
+  function boot() {
+    render();
+    paintSoon();
+    if (/PASTE_/.test(SUPABASE_URL + SUPABASE_KEY) || !window.supabase) { state.dbOk = false; render(); return; }
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    state.dbOk = true;
+    db.auth.onAuthStateChange(function (_event, session) {
+      // Supabase asks us not to call it from inside this callback, so hop out first.
+      setTimeout(function () { applySession(session); }, 0);
+    });
+    setTimeout(function () { if (!state.loaded && !state.err) loadAll(); }, 3000);
+    setInterval(function () { if (!document.hidden) loadAll(); }, 20000);
+    render();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
